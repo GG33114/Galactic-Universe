@@ -26,15 +26,32 @@ jobs:
 
       - name: Extract ZIP
         run: |
-          mkdir extracted
-          unzip -q Galactic_Universe*.zip -d extracted
+          mkdir -p extracted
+          unzip -oq ./*.zip -d extracted
 
-      - name: Compile mod
-        run: gradle -p extracted/source/Galactic-Universe build
+      - name: Find project and compile
+        run: |
+          PROJECT_DIR=$(find extracted -type f -name build.gradle -print -quit | xargs dirname)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERREUR : build.gradle introuvable dans le ZIP"
+            find extracted -maxdepth 4 -type f
+            exit 1
+          fi
+          echo "Projet trouvé : $PROJECT_DIR"
+          gradle -p "$PROJECT_DIR" build
+
+      - name: Prepare JAR
+        run: |
+          mkdir -p dist
+          JAR=$(find extracted -type f -path '*/build/libs/*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -print -quit)
+          if [ -z "$JAR" ]; then
+            echo "ERREUR : aucun JAR produit"
+            exit 1
+          fi
+          cp "$JAR" dist/Galactic-Universe-Mod.jar
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: Galactic-Universe-Mod
-          path: extracted/source/Galactic-Universe/build/libs/*.jar
-          
+          path: dist/Galactic-Universe-Mod.jar
